@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orchid Collection</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #2a3425;
+    --paper: #f2f5f0;
+    --cream: #e4ede0;
+    --moss: #3a4a30;
+    --sage: #6a8a5a;
+    --blush: #a0b890;
+    --gold: #6a8a5a;
+    --accent: #a8c890;
+    --faint: #ccdac8;
+    --white: #f8fbf6;
+    --alert: #b05a3a;
+    --highlight: #8aaa70;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Jost', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; font-weight: 300; }
+
+  header { background: var(--ink); color: var(--paper); padding: 1.5rem 2rem; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--sage); }
+  .header-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  .header-title { font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; font-weight: 300; letter-spacing: 0.05em; }
+  .header-title span { color: var(--accent); font-style: italic; }
+  .header-meta { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--blush); }
+
+  nav { background: var(--cream); border-bottom: 1px solid var(--faint); padding: 0 2rem; position: sticky; top: 72px; z-index: 99; }
+  .nav-inner { max-width: 960px; margin: 0 auto; display: flex; overflow-x: auto; }
+  .nav-btn { background: none; border: none; padding: 0.9rem 1.2rem; font-family: 'Jost', sans-serif; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sage); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; font-weight: 400; }
+  .nav-btn.active, .nav-btn:hover { color: var(--ink); border-bottom-color: var(--highlight); }
+
+  main { max-width: 960px; margin: 0 auto; padding: 2rem; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .collection-controls { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .search-input, .filter-select { background: var(--white); border: 1px solid var(--faint); padding: 0.6rem 1rem; font-family: 'Jost', sans-serif; font-size: 0.82rem; color: var(--ink); outline: none; transition: border-color 0.2s; font-weight: 300; }
+  .search-input { flex: 1; min-width: 180px; }
+  .search-input:focus, .filter-select:focus { border-color: var(--highlight); }
+  .search-input::placeholder { color: var(--blush); }
+
+  .plant-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.25rem; }
+  .plant-card { background: var(--white); border: 1px solid var(--faint); cursor: pointer; transition: all 0.25s; overflow: hidden; position: relative; }
+  .plant-card:hover { border-color: var(--highlight); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(42,52,37,0.10); }
+  .card-photo { width: 100%; height: 140px; object-fit: cover; display: block; }
+  .card-photo-placeholder { width: 100%; height: 140px; background: var(--cream); display: flex; align-items: center; justify-content: center; color: var(--blush); font-size: 1.8rem; }
+  .card-body { padding: 0.85rem; }
+  .card-number { font-size: 0.62rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--highlight); margin-bottom: 0.25rem; }
+  .card-name { font-family: 'Cormorant Garamond', serif; font-size: 0.95rem; font-weight: 400; font-style: italic; line-height: 1.3; margin-bottom: 0.4rem; }
+  .card-status { display: inline-block; font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.15rem 0.45rem; border: 1px solid var(--faint); color: var(--sage); }
+  .card-status.blooming { border-color: var(--accent); color: var(--moss); background: rgba(168,200,144,0.15); }
+  .card-status.budding { border-color: var(--blush); color: var(--sage); }
+  .card-status.problem { border-color: var(--alert); color: var(--alert); }
+  .problem-badge { position: absolute; top: 0.5rem; right: 0.5rem; background: var(--alert); color: white; font-size: 0.6rem; padding: 0.2rem 0.4rem; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .back-btn { background: none; border: none; font-family: 'Jost', sans-serif; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sage); cursor: pointer; padding: 0; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.4rem; transition: color 0.2s; }
+  .back-btn:hover { color: var(--ink); }
+  .detail-header { margin-bottom: 1.5rem; border-bottom: 1px solid var(--faint); padding-bottom: 1rem; }
+  .detail-number { font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--highlight); margin-bottom: 0.3rem; }
+  .detail-name { font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 300; font-style: italic; line-height: 1.1; color: var(--ink); }
+
+  .detail-tabs { display: flex; border-bottom: 1px solid var(--faint); margin-bottom: 1.5rem; overflow-x: auto; }
+  .detail-tab { background: none; border: none; padding: 0.7rem 1.1rem; font-family: 'Jost', sans-serif; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sage); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.2s; }
+  .detail-tab.active { color: var(--ink); border-bottom-color: var(--highlight); }
+  .detail-panel { display: none; }
+  .detail-panel.active { display: block; }
+
+  .photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+  .photo-thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--cream); }
+  .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; transition: opacity 0.2s; }
+  .photo-thumb img:hover { opacity: 0.85; }
+  .photo-thumb-date { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(42,52,37,0.75); color: var(--paper); font-size: 0.58rem; padding: 0.25rem 0.4rem; }
+  .photo-delete { position: absolute; top: 0.25rem; right: 0.25rem; background: var(--alert); color: white; border: none; width: 20px; height: 20px; font-size: 0.7rem; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; }
+  .photo-thumb:hover .photo-delete { opacity: 1; }
+  .add-photo-btn { aspect-ratio: 1; background: var(--cream); border: 2px dashed var(--blush); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; cursor: pointer; color: var(--blush); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; transition: border-color 0.2s; }
+  .add-photo-btn:hover { border-color: var(--highlight); color: var(--moss); }
+  .photo-input { display: none; }
+
+  .lightbox { display: none; position: fixed; inset: 0; background: rgba(14,20,14,0.96); z-index: 999; align-items: center; justify-content: center; }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 90vw; max-height: 90vh; object-fit: contain; }
+  .lightbox-close { position: absolute; top: 1.5rem; right: 1.5rem; background: none; border: none; color: var(--paper); font-size: 1.5rem; cursor: pointer; }
+
+  .fact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .fact-item { background: var(--cream); padding: 0.75rem; }
+  .fact-label { font-size: 0.6rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--highlight); margin-bottom: 0.3rem; }
+  .fact-value { font-size: 0.82rem; color: var(--ink); line-height: 1.4; }
+  .fact-full { grid-column: 1 / -1; }
+
+  .about-text { font-family: 'Cormorant Garamond', serif; font-size: 1.15rem; line-height: 1.8; color: var(--ink); margin-bottom: 1.5rem; }
+  .about-edit-area { margin-top: 1.5rem; border-top: 1px solid var(--faint); padding-top: 1.5rem; }
+  .about-textarea { width: 100%; min-height: 140px; background: var(--white); border: 1px solid var(--faint); padding: 0.75rem; font-family: 'Cormorant Garamond', serif; font-size: 1rem; color: var(--ink); outline: none; resize: vertical; line-height: 1.7; transition: border-color 0.2s; }
+  .about-textarea:focus { border-color: var(--highlight); }
+
+  .status-selector { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .status-opt { background: none; border: 1px solid var(--faint); padding: 0.4rem 0.9rem; font-family: 'Jost', sans-serif; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; transition: all 0.2s; color: var(--sage); }
+  .status-opt.active-resting { background: var(--cream); border-color: var(--sage); color: var(--moss); }
+  .status-opt.active-budding { background: rgba(168,200,144,0.1); border-color: var(--blush); color: var(--sage); }
+  .status-opt.active-blooming { background: rgba(168,200,144,0.2); border-color: var(--accent); color: var(--moss); }
+  .status-opt.active-declining { background: rgba(176,90,58,0.08); border-color: var(--alert); color: var(--alert); }
+
+  .journal-entry, .col-entry { border-bottom: 1px solid var(--faint); padding: 1rem 0; }
+  .journal-entry:last-child, .col-entry:last-child { border-bottom: none; }
+  .entry-date, .col-entry-date { font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--highlight); margin-bottom: 0.4rem; }
+  .entry-text, .col-entry-text { font-family: 'Cormorant Garamond', serif; font-size: 1rem; line-height: 1.6; }
+  .entry-delete, .col-entry-delete { background: none; border: none; color: var(--blush); font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; margin-top: 0.3rem; padding: 0; transition: color 0.2s; }
+  .entry-delete:hover, .col-entry-delete:hover { color: var(--alert); }
+
+  .journal-input-area { margin-bottom: 1.5rem; }
+  .journal-textarea { width: 100%; min-height: 90px; background: var(--white); border: 1px solid var(--faint); padding: 0.75rem; font-family: 'Cormorant Garamond', serif; font-size: 1rem; color: var(--ink); outline: none; resize: vertical; line-height: 1.6; transition: border-color 0.2s; }
+  .journal-textarea:focus { border-color: var(--highlight); }
+  .journal-textarea::placeholder { color: var(--blush); font-style: italic; }
+
+  .problem-entry { border-left: 3px solid var(--alert); padding: 0.75rem 1rem; margin-bottom: 0.75rem; background: var(--white); }
+  .problem-entry.resolved { border-left-color: var(--sage); opacity: 0.6; }
+  .problem-date { font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--alert); margin-bottom: 0.3rem; }
+  .problem-entry.resolved .problem-date { color: var(--sage); }
+  .problem-text { font-family: 'Cormorant Garamond', serif; font-size: 0.95rem; line-height: 1.5; }
+  .problem-actions { display: flex; gap: 1rem; margin-top: 0.4rem; }
+  .problem-action { background: none; border: none; font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; color: var(--sage); padding: 0; transition: color 0.2s; }
+  .problem-action.resolve { color: var(--moss); }
+  .problem-action:hover { color: var(--ink); }
+
+  .btn-primary { background: var(--ink); color: var(--paper); border: none; padding: 0.55rem 1.25rem; font-family: 'Jost', sans-serif; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; transition: background 0.2s; }
+  .btn-primary:hover { background: var(--moss); }
+  .btn-alert { background: var(--alert); color: white; border: none; padding: 0.55rem 1.25rem; font-family: 'Jost', sans-serif; font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+
+  .section-label { font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--highlight); margin-bottom: 0.75rem; }
+  .empty-state { color: var(--blush); font-style: italic; font-family: 'Cormorant Garamond', serif; font-size: 1rem; padding: 1rem 0; }
+
+  .bloom-year { margin-bottom: 2rem; }
+  .bloom-year-title { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; font-style: italic; color: var(--highlight); margin-bottom: 1rem; border-bottom: 1px solid var(--faint); padding-bottom: 0.5rem; }
+  .bloom-event { display: flex; gap: 1rem; align-items: flex-start; padding: 0.85rem 0; border-bottom: 1px solid var(--faint); cursor: pointer; transition: background 0.15s; }
+  .bloom-event:hover { background: var(--cream); }
+  .bloom-event:last-child { border-bottom: none; }
+  .bloom-event-photo { width: 56px; height: 56px; flex-shrink: 0; background: var(--cream); display: flex; align-items: center; justify-content: center; color: var(--blush); font-size: 1.2rem; overflow: hidden; }
+  .bloom-event-photo img { width: 56px; height: 56px; object-fit: cover; display: block; }
+  .bloom-event-info { flex: 1; }
+  .bloom-event-name { font-family: 'Cormorant Garamond', serif; font-size: 1rem; font-style: italic; margin-bottom: 0.2rem; color: var(--ink); }
+  .bloom-event-date { font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--highlight); }
+  .bloom-event-status { font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.1rem 0.4rem; border: 1px solid var(--accent); color: var(--moss); margin-left: 0.5rem; }
+  .bloom-empty { font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--blush); font-size: 1rem; padding: 3rem 0; text-align: center; line-height: 2; }
+
+  .care-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .care-table th { background: var(--ink); color: var(--paper); padding: 0.6rem 0.75rem; text-align: left; font-weight: 400; font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; }
+  .care-table td { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--faint); vertical-align: top; line-height: 1.4; }
+  .care-table tr:nth-child(even) td { background: var(--cream); }
+  .care-table tr:hover td { background: var(--faint); cursor: pointer; }
+  .care-table td:first-child { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 0.88rem; }
+
+  .collection-notes-box { background: var(--white); border: 1px solid var(--faint); padding: 1.5rem; margin-bottom: 2rem; }
+
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
+  .dot-high { background: #8aaa50; } .dot-med { background: var(--sage); } .dot-low { background: var(--blush); }
+  .dot-warm { background: #c4603a; } .dot-int { background: var(--sage); } .dot-cool { background: #5a7a8a; }
+
+  @media (max-width: 600px) {
+    .plant-grid { grid-template-columns: 1fr 1fr; }
+    .fact-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-title">Orchid <span>Collection</span></div>
+    <div class="header-meta" id="header-meta">26 species</div>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <button class="nav-btn active" onclick="showView('collection',this)">Collection</button>
+    <button class="nav-btn" onclick="showView('calendar',this)">Bloom Log</button>
+    <button class="nav-btn" onclick="showView('care',this)">Care Guide</button>
+    <button class="nav-btn" onclick="showView('colnotes',this)">Collection Notes</button>
+  </div>
+</nav>
+
+<main>
+  <div id="view-collection" class="view active">
+    <div class="collection-controls">
+      <input class="search-input" type="text" placeholder="Search plants…" oninput="filterPlants(this.value)">
+      <select class="filter-select" onchange="filterByStatus(this.value)">
+        <option value="">All plants</option>
+        <option value="blooming">In bloom</option>
+        <option value="budding">Budding</option>
+        <option value="problem">Has problem</option>
+      </select>
+    </div>
+    <div class="plant-grid" id="plant-grid"></div>
+  </div>
+
+  <div id="view-detail" class="view">
+    <button class="back-btn" onclick="showCollection()">← Collection</button>
+    <div class="detail-header">
+      <div class="detail-number" id="d-number"></div>
+      <div class="detail-name" id="d-name"></div>
+    </div>
+    <div class="detail-tabs">
+      <button class="detail-tab active" onclick="showDetailPanel('photos',this)">Photos</button>
+      <button class="detail-tab" onclick="showDetailPanel('about',this)">About</button>
+      <button class="detail-tab" onclick="showDetailPanel('facts',this)">Care</button>
+      <button class="detail-tab" onclick="showDetailPanel('flowering',this)">Flowering</button>
+      <button class="detail-tab" onclick="showDetailPanel('journal',this)">Journal</button>
+      <button class="detail-tab" onclick="showDetailPanel('problems',this)">Problems</button>
+    </div>
+    <div id="panel-photos" class="detail-panel active"></div>
+    <div id="panel-about" class="detail-panel"></div>
+    <div id="panel-facts" class="detail-panel"></div>
+    <div id="panel-flowering" class="detail-panel"></div>
+    <div id="panel-journal" class="detail-panel"></div>
+    <div id="panel-problems" class="detail-panel"></div>
+  </div>
+
+  <div id="view-calendar" class="view">
+    <div id="bloom-log-content"></div>
+  </div>
+
+  <div id="view-care" class="view">
+    <table class="care-table">
+      <thead><tr><th>Plant</th><th>Light</th><th>Water</th><th>Temp</th><th>Rest</th></tr></thead>
+      <tbody id="care-tbody"></tbody>
+    </table>
+  </div>
+
+  <div id="view-colnotes" class="view">
+    <div class="collection-notes-box">
+      <div class="section-label">New collection note</div>
+      <textarea class="journal-textarea" id="col-note-input" placeholder="General observations, weather, treatments across the whole collection…" style="min-height:80px"></textarea>
+      <div style="margin-top:0.75rem"><button class="btn-primary" onclick="addCollectionNote()">Add note</button></div>
+    </div>
+    <div class="section-label">Collection journal</div>
+    <div id="col-notes-list"></div>
+  </div>
+</main>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close">✕</button>
+  <img id="lightbox-img" src="" alt="">
+</div>
+
+<script>
+const PLANTS = [
+  {id:1,name:"Aerangis Pionier",about:"Aerangis Pionier. From tropical Africa, where it grows as a small epiphyte in humid forest. Produces clusters of white star-shaped flowers with a long trailing spur — elegant and understated. Notably fragrant in the evening, with a scent that can fill a room when it blooms. Needs moderate indirect light and consistent moisture.",light:"Low/Medium",water:"Every 2–3 days (summer)",temp:"Warm",rest:"None",mix:"Medium bark + perlite (2:1) or cork mount with sphagnum backing"},
+  {id:2,name:"Bifrenaria harrisoniae",about:"Bifrenaria harrisoniae. From the Atlantic Forest of Brazil. Produces large, waxy, cream to white flowers with a striking hairy magenta-purple lip — quite unlike anything else in the collection. Strongly fragrant. Has substantial pseudobulbs that store water, so it tolerates a dry winter rest well. High light and good drainage are key.",light:"High",water:"Weekly (summer), reduced winter",temp:"Intermediate",rest:"Cool dry winter",mix:"Medium–coarse bark + perlite (3:1)"},
+  {id:3,name:"Brassia Eternal Wind",about:"Brassia Eternal Wind. A classic spider orchid hybrid, producing dramatically elongated cream and brown-spotted flowers on long arching spikes. One of the most floriferous Brassias available — when it blooms, it blooms generously. Related to Oncidium, it likes moderate light and a cool winter rest to trigger flowering.",light:"Medium",water:"Twice weekly (summer)",temp:"Intermediate",rest:"Cool winter 12–15°C",mix:"Medium bark + perlite (2:1)"},
+  {id:4,name:"Bulbophyllum cocoinum",about:"Bulbophyllum cocoinum. From West Africa — Ghana and Nigeria. Part of the largest genus in the orchid family, with over 2,000 species worldwide. Produces small but intricate flowers and creeps along its rhizome rather than growing upright. Needs consistent warmth and moisture, with good airflow. A genuinely unusual species geographically for an orchid collection.",light:"Low/Medium",water:"Every 2–3 days",temp:"Warm",rest:"None",mix:"Fine bark + sphagnum (2:1) or cork mount"},
+  {id:5,name:"Coelogyne pandorata",about:"Coelogyne pandorata. From the rainforests of Borneo, Sumatra, and Malaysia. Produces large green flowers with a striking black-patterned lip — one of the most visually dramatic colour combinations in the genus. Grows as a creeping plant with large pseudobulbs and needs space to spread. Likes warmth and consistent moisture.",light:"Medium",water:"Twice weekly",temp:"Warm",rest:"None",mix:"Medium bark + perlite (2:1)"},
+  {id:6,name:"Dendrobium Hibiki",about:"Dendrobium Hibiki. A Japanese-bred nobile-type hybrid — Hibiki means resonance in Japanese. Produces large, rounded flowers along mature canes, typically in white or pale lavender with a dark-throated lip. Needs a genuine cool dry winter rest to flower; without it the canes produce small plantlets instead of blooms. High light and terracotta pots work well.",light:"High",water:"Weekly (summer), near-dry winter",temp:"Intermediate",rest:"Cool dry Oct–Feb",mix:"Medium–coarse bark + perlite (3:1)"},
+  {id:7,name:"Dendrobium jenkinsii",about:"Dendrobium jenkinsii. From northeast India, Myanmar, and Thailand, where it grows on exposed rocky outcrops and tree branches in seasonally dry forest. One of the smallest Dendrobiums, with bright golden-yellow flowers clustered at the nodes — disproportionately showy for such a compact plant. Needs a dry winter rest and high light to flower well.",light:"High",water:"Weekly (summer), near-dry winter",temp:"Warm",rest:"Dry winter Nov–Feb",mix:"Coarse bark + perlite (3:1) or mounted"},
+  {id:8,name:"Dendrobium helix 'Dr Uthai'",about:"Dendrobium helix 'Dr Uthai'. An antelope-type Dendrobium from Papua New Guinea, named for its dramatically twisted and spiralling petals. Robust and vigorous once established. Produces flowers along canes that can persist for years. Needs high light to bloom well — insufficient light is the most common reason antelope Dendrobiums fail to rebloom.",light:"High",water:"Twice weekly (summer)",temp:"Warm",rest:"Mild cool-down",mix:"Coarse bark + perlite (3:1)"},
+  {id:9,name:"Epicyclia Serena O'Neill",about:"Epicyclia Serena O'Neill. A hybrid combining Epidendrum and Encyclia — two closely related epiphytic genera from seasonally dry habitats across Central and South America. Produces clusters of characterful flowers, often warm-toned with a contrasting lip. Many Encyclia hybrids carry a pleasant fragrance. High light and fast-draining mix are important.",light:"High",water:"Twice weekly",temp:"Warm–Intermediate",rest:"None",mix:"Medium bark + perlite (3:1)"},
+  {id:10,name:"Leptotes bicolor",about:"Leptotes bicolor. From the Atlantic Forest of Brazil and Paraguay. A compact miniature with terete — cylindrical — leaves that act as water storage, so it handles dry spells well. Produces delicate white and pink-purple flowers that are large relative to the plant. An unusual fact: the pseudobulbs contain vanillin and have been used as a vanilla substitute in Brazil.",light:"High",water:"Twice weekly (summer)",temp:"Intermediate",rest:"Mild winter",mix:"Fine–medium bark + perlite or cork mount"},
+  {id:11,name:"Masdevallia veitchiana",about:"Masdevallia veitchiana. From the high Andes of Peru, growing at 3,000–4,000 metres in cloud forest. Produces striking orange-red flowers with iridescent purple hairs — vivid and unusual. The most temperature-sensitive plant in the collection: it dislikes heat above 24°C and needs to stay cool year-round. Consistent moisture and shade from direct summer sun are essential.",light:"Low/Medium",water:"Every 2 days",temp:"Cool",rest:"None — keep moist",mix:"Fine bark + perlite (2:1) with sphagnum lining"},
+  {id:12,name:"Myrmecocattleya Rio's Little Treasure",about:"Myrmecocattleya Rio's Little Treasure. A hybrid between Cattleya violacea and Myrmecophila albopurpurea. The Myrmecophila parent is an ant-plant — in nature its hollow pseudobulbs house ant colonies, with the ants defending the plant in exchange for shelter. The hybrid retains a tough, drought-tolerant character. Needs high light and very open, fast-draining conditions.",light:"High",water:"Weekly",temp:"Warm",rest:"Mild cool-down",mix:"Coarse bark + perlite (3:1)"},
+  {id:13,name:"Oncidium Jungle Monarch",about:"Oncidium Jungle Monarch. A robust Oncidium alliance hybrid producing branching sprays of dancing-lady flowers in yellow and brown — potentially on spikes exceeding a metre when well grown. A reliable and rewarding grower with moderate light and a cool winter rest to encourage flowering. Related to Brassia, so the two have similar cultural needs.",light:"Medium",water:"Twice weekly",temp:"Intermediate",rest:"Cool winter 12–15°C",mix:"Medium bark + perlite (2:1)"},
+  {id:14,name:"Oncidium Tsiku Marguerite",about:"Oncidium Tsiku Marguerite. A compact Oncidium alliance hybrid, bred for smaller growth and generous flowering. Produces clusters of richly coloured flowers in warm tones, on a plant that fits comfortably on a windowsill. Similar cultural needs to Jungle Monarch but in a more manageable size. Good light drives flowering frequency.",light:"Medium",water:"Twice weekly",temp:"Intermediate",rest:"Mild cool-down",mix:"Fine–medium bark + perlite (2:1)"},
+  {id:15,name:"Phalaenopsis Kew Orchid Fragrant",about:"Phalaenopsis Kew Orchid Fragrant. Part of a collection acquired from Kew Gardens. A fragrant Phalaenopsis — unusual in the genus, which is not typically known for scent. Needs bright indirect light and a cool spell in autumn to trigger a flower spike. The most shade-tolerant type in the collection.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1) or chunky sphagnum"},
+  {id:16,name:"Phalaenopsis Kew Orchid White",about:"Phalaenopsis Kew Orchid White. From Kew Gardens. A classic white Phalaenopsis — clean, elegant, and reliable. Needs bright indirect light, weekly watering, and a few cool autumn nights to initiate a flower spike. White Phalaenopsis are among the longest-flowering orchids available, with spikes often lasting two to three months.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1) or chunky sphagnum"},
+  {id:17,name:"Phalaenopsis Lioulin Blue Parrot × Blue Pheasant",about:"Phalaenopsis Lioulin Blue Parrot × Blue Pheasant. A Taiwanese hybrid bred specifically for unusual colour — flowers sit in the blue-grey to slate-lavender range, which is rare in orchids. Needs bright indirect light and a cool spell in autumn to trigger flowering. The blue tones tend to deepen in cooler temperatures during bud development.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1)"},
+  {id:18,name:"Phalaenopsis Pink Bloomer",about:"Phalaenopsis Pink Bloomer. A pink-flowering Phalaenopsis — one of the most classic colour forms in the genus. Reliable, long-flowering, and well suited to indoor conditions. Needs bright indirect light and a cool autumn period to trigger its spike. A good representative of what made Phalaenopsis the world's best-selling orchid.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1) or chunky sphagnum"},
+  {id:19,name:"Phalaenopsis Shadow Orchid",about:"Phalaenopsis Shadow Orchid. Identity to be confirmed — the name suggests something darkly marked or dramatically coloured. Phalaenopsis culture applies: bright indirect light, weekly watering, cool autumn nights to trigger flowering. One of six Phalaenopsis in the collection whose full identity is still being established.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1) or chunky sphagnum"},
+  {id:20,name:"Phalaenopsis Struggling Orchid",about:"Phalaenopsis Struggling Orchid. Currently under observation — this plant has shown signs of difficulty since acquisition and is being monitored closely. Standard Phalaenopsis culture applies. Any symptoms, interventions, and progress are being logged in the Problems tab.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1) or chunky sphagnum"},
+  {id:21,name:"Phalaenopsis White Bloomer",about:"Phalaenopsis White Bloomer. A white-flowering Phalaenopsis — identity to be confirmed. White Phalaenopsis are among the most elegant and long-lasting in the genus, with flower spikes that can remain in bloom for two to three months. Bright indirect light and a cool autumn period to initiate flowering.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1) or chunky sphagnum"},
+  {id:22,name:"Phalaenopsis Yaphon Green Batman",about:"Phalaenopsis Yaphon Green Batman. A novelty hybrid from Taiwanese breeder Yaphon, producing flowers in green to yellow-green tones with strong contrast markings. Green Phalaenopsis benefit from slightly more light than standard types, which can intensify the colour. A distinctive and unusual addition to any collection.",light:"Low/Medium",water:"Weekly",temp:"Warm",rest:"Autumn cool spike trigger",mix:"Medium bark + perlite (2:1)"},
+  {id:23,name:"Rhyncholaeliocattleya Dick Smith Paradise",about:"Rhyncholaeliocattleya Dick Smith Paradise. A large Cattleya alliance hybrid producing substantial flowers — typically lavender to deep purple with a contrasting lip. One of the most light-hungry plants in the collection, and one of the most rewarding when it blooms. Terracotta pots, coarse bark, and as much sun as the windowsill can provide.",light:"High",water:"Weekly",temp:"Intermediate–Warm",rest:"Autumn cool-down",mix:"Medium–coarse bark + perlite (3:1)"},
+  {id:24,name:"Sarcochilus Kulnura Yowie",about:"Sarcochilus Kulnura Yowie. An Australian hybrid from Kulnura Orchid Nursery in New South Wales — one of the most respected breeders of this genus. Produces neat clusters of white flowers with red or pink spotting. Grows naturally on rock faces and cliff edges in humid gorges, so it needs even moisture and never fully dries out. Temperature-sensitive: dislikes sustained heat.",light:"Low/Medium",water:"Every 2–3 days",temp:"Cool–Intermediate",rest:"None — keep evenly moist",mix:"Fine bark + pumice + sphagnum (2:1:0.5)"},
+  {id:25,name:"Stanhopea nigroviolacea",about:"Stanhopea nigroviolacea. From Central and South America. Produces extraordinary cream and dark purple-violet flowers with one of the most complex fragrances in the orchid world — often described as vanilla, menthol, and spice simultaneously. The flowers last only two to three days, so it is easy to miss. Critical note: the flower spikes grow downward through the potting mix and must have an open-bottomed basket to emerge.",light:"Medium",water:"Twice weekly",temp:"Intermediate–Warm",rest:"Mild cool-down",mix:"Coarse bark in slatted basket — spikes emerge downward"},
+  {id:26,name:"Vanda sanderiana",about:"Vanda sanderiana. From Mindanao in the Philippines, where it is known as Waling-waling — the queen of Philippine orchids and the national flower. Grows with its roots fully exposed to open air at low to mid elevation. Large, flat flowers in pale pink and amber, among the most beautiful in the genus. The most demanding plant in the collection: needs daily watering in summer and maximum direct sun.",light:"High",water:"Daily (summer)",temp:"Warm",rest:"None",mix:"Large bark chunks or open basket — maximum airflow"}
+];
+
+let DB={};
+let currentId=null;
+let fText='',fStatus='';
+
+function ts(){
+  const n=new Date();
+  return n.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' · '+n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+
+function loadDB(){
+  try{const s=localStorage.getItem('orchid_v5');if(s)DB=JSON.parse(s);}catch(e){}
+  PLANTS.forEach(p=>{
+    if(!DB[p.id])DB[p.id]={photos:[],journal:[],problems:[],flowering:'resting',floweringLog:[],aboutOverride:null};
+    ['photos','journal','problems','floweringLog'].forEach(k=>{if(!DB[p.id][k])DB[p.id][k]=[];});
+    if(!DB[p.id].flowering)DB[p.id].flowering='resting';
+    if(DB[p.id].aboutOverride===undefined)DB[p.id].aboutOverride=null;
+  });
+  if(!DB._col)DB._col={notes:[]};
+}
+
+function saveDB(){try{localStorage.setItem('orchid_v5',JSON.stringify(DB));}catch(e){}}
+
+function renderGrid(){
+  let plants=PLANTS;
+  if(fText)plants=plants.filter(p=>p.name.toLowerCase().includes(fText));
+  if(fStatus==='blooming')plants=plants.filter(p=>DB[p.id].flowering==='blooming');
+  if(fStatus==='budding')plants=plants.filter(p=>DB[p.id].flowering==='budding');
+  if(fStatus==='problem')plants=plants.filter(p=>DB[p.id].problems.some(x=>!x.resolved));
+  document.getElementById('plant-grid').innerHTML=plants.map(p=>{
+    const d=DB[p.id];
+    const photo=d.photos.length?`<img class="card-photo" src="${d.photos[d.photos.length-1].src}" alt="">`:`<div class="card-photo-placeholder">✦</div>`;
+    const hasProb=d.problems.some(x=>!x.resolved);
+    const sLabel={resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'}[d.flowering]||'Resting';
+    const sCls={blooming:'blooming',budding:'budding',declining:'problem',resting:''}[d.flowering]||'';
+    return`<div class="plant-card" onclick="showDetail(${p.id})">${photo}${hasProb?'<div class="problem-badge">!</div>':''}<div class="card-body"><div class="card-number">No. ${String(p.id).padStart(2,'0')}</div><div class="card-name">${p.name}</div><span class="card-status ${sCls}">${sLabel}</span></div></div>`;
+  }).join('');
+  const bl=PLANTS.filter(p=>DB[p.id].flowering==='blooming').length;
+  document.getElementById('header-meta').textContent=`26 species${bl?` · ${bl} in bloom`:''}`;
+}
+
+function filterPlants(v){fText=v.toLowerCase();renderGrid();}
+function filterByStatus(v){fStatus=v;renderGrid();}
+
+function showDetail(id){
+  currentId=id;
+  const p=PLANTS.find(x=>x.id===id);
+  document.getElementById('view-collection').classList.remove('active');
+  document.getElementById('view-detail').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('d-number').textContent=`No. ${String(p.id).padStart(2,'0')} of 26`;
+  document.getElementById('d-name').textContent=p.name;
+  document.querySelectorAll('.detail-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+  document.querySelectorAll('.detail-panel').forEach((p,i)=>p.classList.toggle('active',i===0));
+  renderPhotos();renderAbout();renderFacts();renderFlowering();renderJournal();renderProblems();
+}
+
+function showDetailPanel(name,btn){
+  document.querySelectorAll('.detail-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.detail-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+}
+
+function renderPhotos(){
+  const d=DB[currentId];
+  const thumbs=d.photos.map((ph,i)=>`<div class="photo-thumb"><img src="${ph.src}" alt="" onclick="openLightbox('${ph.src}')"><div class="photo-thumb-date">${ph.date}</div><button class="photo-delete" onclick="deletePhoto(${i},event)">✕</button></div>`).join('');
+  document.getElementById('panel-photos').innerHTML=`<input type="file" accept="image/*" class="photo-input" id="pfi" multiple onchange="handlePhotos(this)"><div class="photos-grid">${thumbs}<div class="add-photo-btn" onclick="document.getElementById('pfi').click()"><span style="font-size:1.5rem">+</span><span>Add photo</span></div></div><p style="font-size:0.7rem;color:var(--blush);margin-top:0.5rem">${d.photos.length} photo${d.photos.length!==1?'s':''}</p>`;
+}
+
+function handlePhotos(input){
+  const files=Array.from(input.files);let loaded=0;
+  files.forEach(file=>{
+    const r=new FileReader();
+    r.onload=e=>{DB[currentId].photos.push({src:e.target.result,date:ts()});loaded++;
+    if(loaded===files.length){saveDB();renderPhotos();renderGrid();}};
+    r.readAsDataURL(file);
+  });
+}
+
+function deletePhoto(i,e){
+  e.stopPropagation();
+  if(!confirm('Remove this photo?'))return;
+  DB[currentId].photos.splice(i,1);saveDB();renderPhotos();renderGrid();
+}
+
+function openLightbox(src){document.getElementById('lightbox-img').src=src;document.getElementById('lightbox').classList.add('open');}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('open');}
+
+function renderAbout(){
+  const p=PLANTS.find(x=>x.id===currentId);
+  const d=DB[currentId];
+  const text=d.aboutOverride||p.about;
+  document.getElementById('panel-about').innerHTML=`<div class="about-text">${text}</div><div class="about-edit-area"><div class="section-label">Edit description</div><textarea class="about-textarea" id="about-ta">${text}</textarea><div style="margin-top:0.75rem;display:flex;gap:0.75rem;align-items:center"><button class="btn-primary" onclick="saveAbout()">Save</button>${d.aboutOverride?`<button class="btn-primary" style="background:var(--sage)" onclick="resetAbout()">Reset to default</button>`:''}</div></div>`;
+}
+
+function saveAbout(){
+  const v=document.getElementById('about-ta').value.trim();if(!v)return;
+  DB[currentId].aboutOverride=v;saveDB();renderAbout();
+}
+
+function resetAbout(){
+  if(!confirm('Reset to default description?'))return;
+  DB[currentId].aboutOverride=null;saveDB();renderAbout();
+}
+
+function renderFacts(){
+  const p=PLANTS.find(x=>x.id===currentId);
+  document.getElementById('panel-facts').innerHTML=`<div class="fact-grid"><div class="fact-item"><div class="fact-label">Light</div><div class="fact-value">${p.light}</div></div><div class="fact-item"><div class="fact-label">Water</div><div class="fact-value">${p.water}</div></div><div class="fact-item"><div class="fact-label">Temperature</div><div class="fact-value">${p.temp}</div></div><div class="fact-item"><div class="fact-label">Rest period</div><div class="fact-value">${p.rest}</div></div><div class="fact-item fact-full"><div class="fact-label">Recommended mix</div><div class="fact-value">${p.mix}</div></div></div>`;
+}
+
+function renderFlowering(){
+  const d=DB[currentId];
+  const statuses=['resting','budding','blooming','declining'];
+  const labels={resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'};
+  const opts=statuses.map(s=>`<button class="status-opt ${d.flowering===s?'active-'+s:''}" onclick="setFlowering('${s}')">${labels[s]}</button>`).join('');
+  const log=d.floweringLog.slice().reverse().map(e=>`<div class="journal-entry"><div class="entry-date">${e.date}</div><div class="entry-text">${e.text}</div></div>`).join('')||`<div class="empty-state">No flowering history yet.</div>`;
+  document.getElementById('panel-flowering').innerHTML=`<div class="section-label">Current status</div><div class="status-selector">${opts}</div><div style="margin-top:1.5rem"><div class="section-label">Flowering history</div>${log}</div>`;
+}
+
+function setFlowering(s){
+  const d=DB[currentId];const prev=d.flowering;if(prev===s)return;
+  const labels={resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'};
+  d.flowering=s;
+  const photoSrc=d.photos.length?d.photos[d.photos.length-1].src:null;
+  d.floweringLog.push({date:ts(),text:`${labels[prev]} → ${labels[s]}`,status:s,photo:photoSrc});
+  saveDB();renderFlowering();renderGrid();
+}
+
+function renderJournal(){
+  const d=DB[currentId];
+  const entries=d.journal.slice().reverse().map((e,ri)=>{
+    const i=d.journal.length-1-ri;
+    return`<div class="journal-entry"><div class="entry-date">${e.date}</div><div class="entry-text">${e.text}</div><button class="entry-delete" onclick="deleteJournalEntry(${i})">Delete</button></div>`;
+  }).join('')||`<div class="empty-state">No entries yet.</div>`;
+  document.getElementById('panel-journal').innerHTML=`<div class="journal-input-area"><textarea class="journal-textarea" id="ji" placeholder="New observation — root growth, new leaf, watering note…"></textarea><div style="margin-top:0.75rem"><button class="btn-primary" onclick="addJournalEntry()">Add entry</button></div></div><div class="section-label">Journal</div>${entries}`;
+}
+
+function addJournalEntry(){
+  const v=document.getElementById('ji').value.trim();if(!v)return;
+  DB[currentId].journal.push({date:ts(),text:v});saveDB();renderJournal();
+}
+
+function deleteJournalEntry(i){
+  if(!confirm('Delete this entry?'))return;
+  DB[currentId].journal.splice(i,1);saveDB();renderJournal();
+}
+
+function renderProblems(){
+  const d=DB[currentId];
+  const renderP=(pr,i)=>`<div class="problem-entry ${pr.resolved?'resolved':''}"><div class="problem-date">${pr.resolved?'✓ Resolved · ':''}${pr.date}</div><div class="problem-text">${pr.text}</div>${pr.resolved?'':`<div class="problem-actions"><button class="problem-action resolve" onclick="resolveProblem(${i})">Mark resolved</button><button class="problem-action" onclick="deleteProblem(${i})">Delete</button></div>`}</div>`;
+  const openH=d.problems.some(p=>!p.resolved)?d.problems.map((pr,i)=>!pr.resolved?renderP(pr,i):'').join(''):`<div class="empty-state">No open problems.</div>`;
+  const resolvedH=d.problems.some(p=>p.resolved)?`<div class="section-label" style="margin-top:1.5rem">Resolved</div>`+d.problems.map((pr,i)=>pr.resolved?renderP(pr,i):'').join(''):'';
+  document.getElementById('panel-problems').innerHTML=`<div class="journal-input-area"><textarea class="journal-textarea" id="pi" placeholder="Describe the problem — yellowing, root loss, pests, no growth…"></textarea><div style="margin-top:0.75rem"><button class="btn-alert" onclick="addProblem()">Log problem</button></div></div><div class="section-label">Open problems</div>${openH}${resolvedH}`;
+}
+
+function addProblem(){
+  const v=document.getElementById('pi').value.trim();if(!v)return;
+  DB[currentId].problems.push({date:ts(),text:v,resolved:false});saveDB();renderProblems();renderGrid();
+}
+
+function resolveProblem(i){DB[currentId].problems[i].resolved=true;saveDB();renderProblems();renderGrid();}
+function deleteProblem(i){if(!confirm('Delete?'))return;DB[currentId].problems.splice(i,1);saveDB();renderProblems();renderGrid();}
+
+function renderBloomLog(){
+  const events=[];
+  PLANTS.forEach(p=>{
+    DB[p.id].floweringLog.forEach(e=>{
+      if(e.status==='blooming'||e.status==='budding') events.push({plant:p,entry:e});
+    });
+  });
+  const content=document.getElementById('bloom-log-content');
+  if(!events.length){
+    content.innerHTML=`<div class="bloom-empty">No blooms recorded yet.<br><br>When a plant starts budding or blooming,<br>mark its status in the Flowering tab<br>and it will appear here with a timestamp.</div>`;
+    return;
+  }
+  events.sort((a,b)=>new Date(b.entry.date)-new Date(a.entry.date));
+  const byYear={};
+  events.forEach(ev=>{
+    const year=ev.entry.date.match(/\d{4}/)?.[0]||'Unknown';
+    if(!byYear[year])byYear[year]=[];
+    byYear[year].push(ev);
+  });
+  content.innerHTML=Object.keys(byYear).sort((a,b)=>b-a).map(yr=>`
+    <div class="bloom-year">
+      <div class="bloom-year-title">${yr}</div>
+      ${byYear[yr].map(ev=>{
+        const photoHtml=ev.entry.photo?`<div class="bloom-event-photo"><img src="${ev.entry.photo}" alt=""></div>`:`<div class="bloom-event-photo">✦</div>`;
+        const statusLabel=ev.entry.status==='blooming'?'In Bloom':'Budding';
+        return`<div class="bloom-event" onclick="showDetail(${ev.plant.id})">${photoHtml}<div class="bloom-event-info"><div class="bloom-event-name">${ev.plant.name}<span class="bloom-event-status">${statusLabel}</span></div><div class="bloom-event-date">${ev.entry.date}</div></div></div>`;
+      }).join('')}
+    </div>`).join('');
+}
+
+function renderCollectionNotes(){
+  const notes=DB._col.notes;
+  document.getElementById('col-notes-list').innerHTML=notes.length?notes.slice().reverse().map((n,ri)=>{
+    const i=notes.length-1-ri;
+    return`<div class="col-entry"><div class="col-entry-date">${n.date}</div><div class="col-entry-text">${n.text}</div><button class="col-entry-delete" onclick="deleteColNote(${i})">Delete</button></div>`;
+  }).join(''):`<div class="empty-state">No collection notes yet.</div>`;
+}
+
+function addCollectionNote(){
+  const v=document.getElementById('col-note-input').value.trim();if(!v)return;
+  DB._col.notes.push({date:ts(),text:v});
+  document.getElementById('col-note-input').value='';
+  saveDB();renderCollectionNotes();
+}
+
+function deleteColNote(i){if(!confirm('Delete?'))return;DB._col.notes.splice(i,1);saveDB();renderCollectionNotes();}
+
+function renderCare(){
+  const dL=l=>l==='High'?'<span class="dot dot-high"></span>':l==='Medium'?'<span class="dot dot-med"></span>':'<span class="dot dot-low"></span>';
+  const dT=t=>t.includes('Warm')?'<span class="dot dot-warm"></span>':t.includes('Cool')?'<span class="dot dot-cool"></span>':'<span class="dot dot-int"></span>';
+  document.getElementById('care-tbody').innerHTML=PLANTS.map(p=>`<tr onclick="showDetail(${p.id})"><td>${p.name}</td><td>${dL(p.light)}${p.light}</td><td>${p.water}</td><td>${dT(p.temp)}${p.temp}</td><td>${p.rest}</td></tr>`).join('');
+}
+
+function showCollection(){
+  document.getElementById('view-detail').classList.remove('active');
+  document.getElementById('view-collection').classList.add('active');
+  document.querySelectorAll('.nav-btn')[0].classList.add('active');
+  renderGrid();
+}
+
+function showView(name,btn){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  btn.classList.add('active');
+  if(name==='colnotes')renderCollectionNotes();
+  if(name==='calendar')renderBloomLog();
+}
+
+loadDB();renderGrid();renderCare();
+</script>
+</body>
+</html>
