@@ -5,23 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Orchid Collection</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --ink: #2a3425;
-    --paper: #f2f5f0;
-    --cream: #e4ede0;
-    --moss: #3a4a30;
-    --sage: #6a8a5a;
-    --blush: #a0b890;
-    --gold: #6a8a5a;
-    --accent: #a8c890;
-    --faint: #ccdac8;
-    --white: #f8fbf6;
-    --alert: #b05a3a;
-    --highlight: #8aaa70;
+    --ink: #2a3425; --paper: #f2f5f0; --cream: #e4ede0;
+    --moss: #3a4a30; --sage: #6a8a5a; --blush: #a0b890;
+    --gold: #6a8a5a; --accent: #a8c890; --faint: #ccdac8;
+    --white: #f8fbf6; --alert: #b05a3a; --highlight: #8aaa70;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Jost', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; font-weight: 300; }
+
+  .loading-screen { position: fixed; inset: 0; background: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; z-index: 9999; transition: opacity 0.5s; }
+  .loading-screen.hidden { opacity: 0; pointer-events: none; }
+  .loading-title { font-family: 'Cormorant Garamond', serif; font-size: 2rem; color: var(--paper); font-weight: 300; }
+  .loading-title span { color: var(--accent); font-style: italic; }
+  .loading-sub { font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--sage); }
+  .spinner { width: 24px; height: 24px; border: 2px solid var(--sage); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   header { background: var(--ink); color: var(--paper); padding: 1.5rem 2rem; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid var(--sage); }
   .header-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
@@ -80,6 +81,7 @@
   .add-photo-btn { aspect-ratio: 1; background: var(--cream); border: 2px dashed var(--blush); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; cursor: pointer; color: var(--blush); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; transition: border-color 0.2s; }
   .add-photo-btn:hover { border-color: var(--highlight); color: var(--moss); }
   .photo-input { display: none; }
+  .uploading-indicator { font-size: 0.72rem; color: var(--sage); letter-spacing: 0.08em; text-transform: uppercase; padding: 0.5rem 0; }
 
   .lightbox { display: none; position: fixed; inset: 0; background: rgba(14,20,14,0.96); z-index: 999; align-items: center; justify-content: center; }
   .lightbox.open { display: flex; }
@@ -154,6 +156,8 @@
   .care-table td:first-child { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 0.88rem; }
 
   .collection-notes-box { background: var(--white); border: 1px solid var(--faint); padding: 1.5rem; margin-bottom: 2rem; }
+  .sync-indicator { font-size: 0.65rem; color: var(--sage); letter-spacing: 0.08em; text-transform: uppercase; margin-left: 1rem; opacity: 0; transition: opacity 0.3s; }
+  .sync-indicator.show { opacity: 1; }
 
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; }
   .dot-high { background: #8aaa50; } .dot-med { background: var(--sage); } .dot-low { background: var(--blush); }
@@ -166,6 +170,12 @@
 </style>
 </head>
 <body>
+
+<div class="loading-screen" id="loading-screen">
+  <div class="loading-title">Orchid <span>Collection</span></div>
+  <div class="spinner"></div>
+  <div class="loading-sub">Connecting…</div>
+</div>
 
 <header>
   <div class="header-inner">
@@ -234,7 +244,10 @@
     <div class="collection-notes-box">
       <div class="section-label">New collection note</div>
       <textarea class="journal-textarea" id="col-note-input" placeholder="General observations, weather, treatments across the whole collection…" style="min-height:80px"></textarea>
-      <div style="margin-top:0.75rem"><button class="btn-primary" onclick="addCollectionNote()">Add note</button></div>
+      <div style="margin-top:0.75rem;display:flex;align-items:center">
+        <button class="btn-primary" onclick="addCollectionNote()">Add note</button>
+        <span class="sync-indicator" id="col-sync">Saved</span>
+      </div>
     </div>
     <div class="section-label">Collection journal</div>
     <div id="col-notes-list"></div>
@@ -247,6 +260,11 @@
 </div>
 
 <script>
+// SUPABASE
+const SUPABASE_URL = 'https://corcaelmkfpolevvctir.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Pt3ziKNDjvg3K0hRksgpYg_rNMoqcrT';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const PLANTS = [
   {id:1,name:"Aerangis Pionier",about:"Aerangis Pionier. From tropical Africa, where it grows as a small epiphyte in humid forest. Produces clusters of white star-shaped flowers with a long trailing spur — elegant and understated. Notably fragrant in the evening, with a scent that can fill a room when it blooms. Needs moderate indirect light and consistent moisture.",light:"Low/Medium",water:"Every 2–3 days (summer)",temp:"Warm",rest:"None",mix:"Medium bark + perlite (2:1) or cork mount with sphagnum backing"},
   {id:2,name:"Bifrenaria harrisoniae",about:"Bifrenaria harrisoniae. From the Atlantic Forest of Brazil. Produces large, waxy, cream to white flowers with a striking hairy magenta-purple lip — quite unlike anything else in the collection. Strongly fragrant. Has substantial pseudobulbs that store water, so it tolerates a dry winter rest well. High light and good drainage are key.",light:"High",water:"Weekly (summer), reduced winter",temp:"Intermediate",rest:"Cool dry winter",mix:"Medium–coarse bark + perlite (3:1)"},
@@ -276,239 +294,439 @@ const PLANTS = [
   {id:26,name:"Vanda sanderiana",about:"Vanda sanderiana. From Mindanao in the Philippines, where it is known as Waling-waling — the queen of Philippine orchids and the national flower. Grows with its roots fully exposed to open air at low to mid elevation. Large, flat flowers in pale pink and amber, among the most beautiful in the genus. The most demanding plant in the collection: needs daily watering in summer and maximum direct sun.",light:"High",water:"Daily (summer)",temp:"Warm",rest:"None",mix:"Large bark chunks or open basket — maximum airflow"}
 ];
 
-let DB={};
-let currentId=null;
-let fText='',fStatus='';
+// In-memory state
+let STATE = {};
+let currentId = null;
+let fText = '', fStatus = '';
 
-function ts(){
-  const n=new Date();
-  return n.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' · '+n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+function ts() {
+  const n = new Date();
+  return n.toLocaleDateString('en-GB', {day:'numeric',month:'long',year:'numeric'}) + ' · ' + n.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'});
 }
 
-function loadDB(){
-  try{const s=localStorage.getItem('orchid_v5');if(s)DB=JSON.parse(s);}catch(e){}
-  PLANTS.forEach(p=>{
-    if(!DB[p.id])DB[p.id]={photos:[],journal:[],problems:[],flowering:'resting',floweringLog:[],aboutOverride:null};
-    ['photos','journal','problems','floweringLog'].forEach(k=>{if(!DB[p.id][k])DB[p.id][k]=[];});
-    if(!DB[p.id].flowering)DB[p.id].flowering='resting';
-    if(DB[p.id].aboutOverride===undefined)DB[p.id].aboutOverride=null;
+// SUPABASE HELPERS
+async function dbGet(table, plant_id) {
+  const { data } = await sb.from(table).select('*').eq('plant_id', plant_id).order('created_at', {ascending: true});
+  return data || [];
+}
+
+async function dbInsert(table, row) {
+  const { data } = await sb.from(table).insert(row).select();
+  return data?.[0];
+}
+
+async function dbUpdate(table, id, updates) {
+  await sb.from(table).update(updates).eq('id', id);
+}
+
+async function dbDelete(table, id) {
+  await sb.from(table).delete().eq('id', id);
+}
+
+async function dbGetOne(table, plant_id) {
+  const { data } = await sb.from(table).select('*').eq('plant_id', plant_id).single();
+  return data;
+}
+
+async function dbUpsert(table, row) {
+  await sb.from(table).upsert(row, {onConflict: 'plant_id'});
+}
+
+// Upload photo to Supabase Storage
+async function uploadPhoto(file, plantId) {
+  const ext = file.name.split('.').pop();
+  const path = `plant_${plantId}/${Date.now()}.${ext}`;
+  const { error } = await sb.storage.from('orchid-photos').upload(path, file);
+  if (error) throw error;
+  const { data } = sb.storage.from('orchid-photos').getPublicUrl(path);
+  return { url: data.publicUrl, path };
+}
+
+// INIT
+async function init() {
+  try {
+    // Setup tables if needed — graceful, just load data
+    await loadAllState();
+    hideLoading();
+    renderGrid();
+    renderCare();
+  } catch(e) {
+    console.error(e);
+    hideLoading();
+    renderGrid();
+    renderCare();
+  }
+}
+
+function hideLoading() {
+  document.getElementById('loading-screen').classList.add('hidden');
+}
+
+async function loadAllState() {
+  // Load plant states (flowering status, about overrides)
+  const { data: plantStates } = await sb.from('plant_state').select('*');
+  (plantStates || []).forEach(s => {
+    if (!STATE[s.plant_id]) STATE[s.plant_id] = {};
+    STATE[s.plant_id].flowering = s.flowering || 'resting';
+    STATE[s.plant_id].aboutOverride = s.about_override || null;
+    STATE[s.plant_id].id = s.id;
   });
-  if(!DB._col)DB._col={notes:[]};
+  PLANTS.forEach(p => {
+    if (!STATE[p.id]) STATE[p.id] = { flowering: 'resting', aboutOverride: null };
+  });
 }
 
-function saveDB(){try{localStorage.setItem('orchid_v5',JSON.stringify(DB));}catch(e){}}
+// GRID
+function renderGrid() {
+  let plants = PLANTS;
+  if (fText) plants = plants.filter(p => p.name.toLowerCase().includes(fText));
+  if (fStatus === 'blooming') plants = plants.filter(p => (STATE[p.id]?.flowering || 'resting') === 'blooming');
+  if (fStatus === 'budding') plants = plants.filter(p => (STATE[p.id]?.flowering || 'resting') === 'budding');
+  if (fStatus === 'problem') plants = plants.filter(p => STATE[p.id]?.hasOpenProblem);
 
-function renderGrid(){
-  let plants=PLANTS;
-  if(fText)plants=plants.filter(p=>p.name.toLowerCase().includes(fText));
-  if(fStatus==='blooming')plants=plants.filter(p=>DB[p.id].flowering==='blooming');
-  if(fStatus==='budding')plants=plants.filter(p=>DB[p.id].flowering==='budding');
-  if(fStatus==='problem')plants=plants.filter(p=>DB[p.id].problems.some(x=>!x.resolved));
-  document.getElementById('plant-grid').innerHTML=plants.map(p=>{
-    const d=DB[p.id];
-    const photo=d.photos.length?`<img class="card-photo" src="${d.photos[d.photos.length-1].src}" alt="">`:`<div class="card-photo-placeholder">✦</div>`;
-    const hasProb=d.problems.some(x=>!x.resolved);
-    const sLabel={resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'}[d.flowering]||'Resting';
-    const sCls={blooming:'blooming',budding:'budding',declining:'problem',resting:''}[d.flowering]||'';
-    return`<div class="plant-card" onclick="showDetail(${p.id})">${photo}${hasProb?'<div class="problem-badge">!</div>':''}<div class="card-body"><div class="card-number">No. ${String(p.id).padStart(2,'0')}</div><div class="card-name">${p.name}</div><span class="card-status ${sCls}">${sLabel}</span></div></div>`;
+  document.getElementById('plant-grid').innerHTML = plants.map(p => {
+    const s = STATE[p.id] || {};
+    const photo = s.coverPhoto ? `<img class="card-photo" src="${s.coverPhoto}" alt="">` : `<div class="card-photo-placeholder">✦</div>`;
+    const sLabel = {resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'}[s.flowering||'resting'];
+    const sCls = {blooming:'blooming',budding:'budding',declining:'problem',resting:''}[s.flowering||'resting']||'';
+    return `<div class="plant-card" onclick="showDetail(${p.id})">${photo}${s.hasOpenProblem?'<div class="problem-badge">!</div>':''}<div class="card-body"><div class="card-number">No. ${String(p.id).padStart(2,'0')}</div><div class="card-name">${p.name}</div><span class="card-status ${sCls}">${sLabel}</span></div></div>`;
   }).join('');
-  const bl=PLANTS.filter(p=>DB[p.id].flowering==='blooming').length;
-  document.getElementById('header-meta').textContent=`26 species${bl?` · ${bl} in bloom`:''}`;
+
+  const bl = PLANTS.filter(p => (STATE[p.id]?.flowering||'resting') === 'blooming').length;
+  document.getElementById('header-meta').textContent = `26 species${bl ? ` · ${bl} in bloom` : ''}`;
 }
 
-function filterPlants(v){fText=v.toLowerCase();renderGrid();}
-function filterByStatus(v){fStatus=v;renderGrid();}
+function filterPlants(v) { fText = v.toLowerCase(); renderGrid(); }
+function filterByStatus(v) { fStatus = v; renderGrid(); }
 
-function showDetail(id){
-  currentId=id;
-  const p=PLANTS.find(x=>x.id===id);
+// DETAIL
+async function showDetail(id) {
+  currentId = id;
+  const p = PLANTS.find(x => x.id === id);
   document.getElementById('view-collection').classList.remove('active');
   document.getElementById('view-detail').classList.add('active');
-  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('d-number').textContent=`No. ${String(p.id).padStart(2,'0')} of 26`;
-  document.getElementById('d-name').textContent=p.name;
-  document.querySelectorAll('.detail-tab').forEach((t,i)=>t.classList.toggle('active',i===0));
-  document.querySelectorAll('.detail-panel').forEach((p,i)=>p.classList.toggle('active',i===0));
-  renderPhotos();renderAbout();renderFacts();renderFlowering();renderJournal();renderProblems();
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('d-number').textContent = `No. ${String(p.id).padStart(2,'0')} of 26`;
+  document.getElementById('d-name').textContent = p.name;
+  document.querySelectorAll('.detail-tab').forEach((t,i) => t.classList.toggle('active', i===0));
+  document.querySelectorAll('.detail-panel').forEach((p,i) => p.classList.toggle('active', i===0));
+  renderPhotos();
+  renderAbout();
+  renderFacts();
+  renderFlowering();
+  renderJournal();
+  renderProblems();
 }
 
-function showDetailPanel(name,btn){
-  document.querySelectorAll('.detail-tab').forEach(t=>t.classList.remove('active'));
-  document.querySelectorAll('.detail-panel').forEach(p=>p.classList.remove('active'));
+function showDetailPanel(name, btn) {
+  document.querySelectorAll('.detail-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.detail-panel').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
-  document.getElementById('panel-'+name).classList.add('active');
+  document.getElementById('panel-' + name).classList.add('active');
 }
 
-function renderPhotos(){
-  const d=DB[currentId];
-  const thumbs=d.photos.map((ph,i)=>`<div class="photo-thumb"><img src="${ph.src}" alt="" onclick="openLightbox('${ph.src}')"><div class="photo-thumb-date">${ph.date}</div><button class="photo-delete" onclick="deletePhoto(${i},event)">✕</button></div>`).join('');
-  document.getElementById('panel-photos').innerHTML=`<input type="file" accept="image/*" class="photo-input" id="pfi" multiple onchange="handlePhotos(this)"><div class="photos-grid">${thumbs}<div class="add-photo-btn" onclick="document.getElementById('pfi').click()"><span style="font-size:1.5rem">+</span><span>Add photo</span></div></div><p style="font-size:0.7rem;color:var(--blush);margin-top:0.5rem">${d.photos.length} photo${d.photos.length!==1?'s':''}</p>`;
+// PHOTOS
+async function renderPhotos() {
+  document.getElementById('panel-photos').innerHTML = `<div class="uploading-indicator">Loading photos…</div>`;
+  const photos = await dbGet('photos', currentId);
+  const thumbs = photos.map((ph, i) => `
+    <div class="photo-thumb">
+      <img src="${ph.url}" alt="" onclick="openLightbox('${ph.url}')">
+      <div class="photo-thumb-date">${ph.taken_at}</div>
+      <button class="photo-delete" onclick="deletePhoto('${ph.id}', '${ph.storage_path}', event)">✕</button>
+    </div>`).join('');
+  document.getElementById('panel-photos').innerHTML = `
+    <input type="file" accept="image/*" class="photo-input" id="pfi" multiple onchange="handlePhotos(this)">
+    <div class="photos-grid">
+      ${thumbs}
+      <div class="add-photo-btn" onclick="document.getElementById('pfi').click()">
+        <span style="font-size:1.5rem">+</span><span>Add photo</span>
+      </div>
+    </div>
+    <p style="font-size:0.7rem;color:var(--blush);margin-top:0.5rem">${photos.length} photo${photos.length!==1?'s':''}</p>`;
+
+  // Update cover photo in state
+  if (photos.length) STATE[currentId].coverPhoto = photos[photos.length-1].url;
+  else delete STATE[currentId].coverPhoto;
 }
 
-function handlePhotos(input){
-  const files=Array.from(input.files);let loaded=0;
-  files.forEach(file=>{
-    const r=new FileReader();
-    r.onload=e=>{DB[currentId].photos.push({src:e.target.result,date:ts()});loaded++;
-    if(loaded===files.length){saveDB();renderPhotos();renderGrid();}};
-    r.readAsDataURL(file);
-  });
+async function handlePhotos(input) {
+  const files = Array.from(input.files);
+  document.getElementById('panel-photos').innerHTML = `<div class="uploading-indicator">Uploading ${files.length} photo${files.length>1?'s':''}…</div>`;
+  for (const file of files) {
+    try {
+      const { url, path } = await uploadPhoto(file, currentId);
+      await dbInsert('photos', { plant_id: currentId, url, storage_path: path, taken_at: ts() });
+    } catch(e) { console.error(e); }
+  }
+  renderPhotos();
+  renderGrid();
 }
 
-function deletePhoto(i,e){
+async function deletePhoto(id, path, e) {
   e.stopPropagation();
-  if(!confirm('Remove this photo?'))return;
-  DB[currentId].photos.splice(i,1);saveDB();renderPhotos();renderGrid();
+  if (!confirm('Remove this photo?')) return;
+  await sb.storage.from('orchid-photos').remove([path]);
+  await dbDelete('photos', id);
+  renderPhotos();
+  renderGrid();
 }
 
-function openLightbox(src){document.getElementById('lightbox-img').src=src;document.getElementById('lightbox').classList.add('open');}
-function closeLightbox(){document.getElementById('lightbox').classList.remove('open');}
+function openLightbox(src) { document.getElementById('lightbox-img').src = src; document.getElementById('lightbox').classList.add('open'); }
+function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
 
-function renderAbout(){
-  const p=PLANTS.find(x=>x.id===currentId);
-  const d=DB[currentId];
-  const text=d.aboutOverride||p.about;
-  document.getElementById('panel-about').innerHTML=`<div class="about-text">${text}</div><div class="about-edit-area"><div class="section-label">Edit description</div><textarea class="about-textarea" id="about-ta">${text}</textarea><div style="margin-top:0.75rem;display:flex;gap:0.75rem;align-items:center"><button class="btn-primary" onclick="saveAbout()">Save</button>${d.aboutOverride?`<button class="btn-primary" style="background:var(--sage)" onclick="resetAbout()">Reset to default</button>`:''}</div></div>`;
+// ABOUT
+async function renderAbout() {
+  const p = PLANTS.find(x => x.id === currentId);
+  const s = STATE[currentId] || {};
+  const text = s.aboutOverride || p.about;
+  document.getElementById('panel-about').innerHTML = `
+    <div class="about-text">${text}</div>
+    <div class="about-edit-area">
+      <div class="section-label">Edit description</div>
+      <textarea class="about-textarea" id="about-ta">${text}</textarea>
+      <div style="margin-top:0.75rem;display:flex;gap:0.75rem;align-items:center">
+        <button class="btn-primary" onclick="saveAbout()">Save</button>
+        ${s.aboutOverride ? `<button class="btn-primary" style="background:var(--sage)" onclick="resetAbout()">Reset to default</button>` : ''}
+      </div>
+    </div>`;
 }
 
-function saveAbout(){
-  const v=document.getElementById('about-ta').value.trim();if(!v)return;
-  DB[currentId].aboutOverride=v;saveDB();renderAbout();
+async function saveAbout() {
+  const v = document.getElementById('about-ta').value.trim();
+  if (!v) return;
+  STATE[currentId].aboutOverride = v;
+  await dbUpsert('plant_state', { plant_id: currentId, about_override: v, flowering: STATE[currentId].flowering || 'resting' });
+  renderAbout();
 }
 
-function resetAbout(){
-  if(!confirm('Reset to default description?'))return;
-  DB[currentId].aboutOverride=null;saveDB();renderAbout();
+async function resetAbout() {
+  if (!confirm('Reset to default description?')) return;
+  STATE[currentId].aboutOverride = null;
+  await dbUpsert('plant_state', { plant_id: currentId, about_override: null, flowering: STATE[currentId].flowering || 'resting' });
+  renderAbout();
 }
 
-function renderFacts(){
-  const p=PLANTS.find(x=>x.id===currentId);
-  document.getElementById('panel-facts').innerHTML=`<div class="fact-grid"><div class="fact-item"><div class="fact-label">Light</div><div class="fact-value">${p.light}</div></div><div class="fact-item"><div class="fact-label">Water</div><div class="fact-value">${p.water}</div></div><div class="fact-item"><div class="fact-label">Temperature</div><div class="fact-value">${p.temp}</div></div><div class="fact-item"><div class="fact-label">Rest period</div><div class="fact-value">${p.rest}</div></div><div class="fact-item fact-full"><div class="fact-label">Recommended mix</div><div class="fact-value">${p.mix}</div></div></div>`;
+// FACTS
+function renderFacts() {
+  const p = PLANTS.find(x => x.id === currentId);
+  document.getElementById('panel-facts').innerHTML = `
+    <div class="fact-grid">
+      <div class="fact-item"><div class="fact-label">Light</div><div class="fact-value">${p.light}</div></div>
+      <div class="fact-item"><div class="fact-label">Water</div><div class="fact-value">${p.water}</div></div>
+      <div class="fact-item"><div class="fact-label">Temperature</div><div class="fact-value">${p.temp}</div></div>
+      <div class="fact-item"><div class="fact-label">Rest period</div><div class="fact-value">${p.rest}</div></div>
+      <div class="fact-item fact-full"><div class="fact-label">Recommended mix</div><div class="fact-value">${p.mix}</div></div>
+    </div>`;
 }
 
-function renderFlowering(){
-  const d=DB[currentId];
-  const statuses=['resting','budding','blooming','declining'];
-  const labels={resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'};
-  const opts=statuses.map(s=>`<button class="status-opt ${d.flowering===s?'active-'+s:''}" onclick="setFlowering('${s}')">${labels[s]}</button>`).join('');
-  const log=d.floweringLog.slice().reverse().map(e=>`<div class="journal-entry"><div class="entry-date">${e.date}</div><div class="entry-text">${e.text}</div></div>`).join('')||`<div class="empty-state">No flowering history yet.</div>`;
-  document.getElementById('panel-flowering').innerHTML=`<div class="section-label">Current status</div><div class="status-selector">${opts}</div><div style="margin-top:1.5rem"><div class="section-label">Flowering history</div>${log}</div>`;
+// FLOWERING
+async function renderFlowering() {
+  const s = STATE[currentId] || {};
+  const flowering = s.flowering || 'resting';
+  const statuses = ['resting','budding','blooming','declining'];
+  const labels = {resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'};
+  const opts = statuses.map(st => `<button class="status-opt ${flowering===st?'active-'+st:''}" onclick="setFlowering('${st}')">${labels[st]}</button>`).join('');
+
+  const log = await dbGet('flowering_log', currentId);
+  const logHtml = log.slice().reverse().map(e => `
+    <div class="journal-entry">
+      <div class="entry-date">${e.logged_at}</div>
+      <div class="entry-text">${e.entry}</div>
+    </div>`).join('') || `<div class="empty-state">No flowering history yet.</div>`;
+
+  document.getElementById('panel-flowering').innerHTML = `
+    <div class="section-label">Current status</div>
+    <div class="status-selector">${opts}</div>
+    <div style="margin-top:1.5rem"><div class="section-label">Flowering history</div>${logHtml}</div>`;
 }
 
-function setFlowering(s){
-  const d=DB[currentId];const prev=d.flowering;if(prev===s)return;
-  const labels={resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'};
-  d.flowering=s;
-  const photoSrc=d.photos.length?d.photos[d.photos.length-1].src:null;
-  d.floweringLog.push({date:ts(),text:`${labels[prev]} → ${labels[s]}`,status:s,photo:photoSrc});
-  saveDB();renderFlowering();renderGrid();
+async function setFlowering(s) {
+  const prev = STATE[currentId]?.flowering || 'resting';
+  if (prev === s) return;
+  const labels = {resting:'Resting',budding:'Budding',blooming:'In Bloom',declining:'Declining'};
+  STATE[currentId].flowering = s;
+
+  // Get most recent photo URL for bloom log
+  const photos = await dbGet('photos', currentId);
+  const photoUrl = photos.length ? photos[photos.length-1].url : null;
+
+  await dbUpsert('plant_state', { plant_id: currentId, flowering: s, about_override: STATE[currentId].aboutOverride || null });
+  await dbInsert('flowering_log', { plant_id: currentId, status: s, entry: `${labels[prev]} → ${labels[s]}`, photo_url: photoUrl, logged_at: ts() });
+
+  renderFlowering();
+  renderGrid();
 }
 
-function renderJournal(){
-  const d=DB[currentId];
-  const entries=d.journal.slice().reverse().map((e,ri)=>{
-    const i=d.journal.length-1-ri;
-    return`<div class="journal-entry"><div class="entry-date">${e.date}</div><div class="entry-text">${e.text}</div><button class="entry-delete" onclick="deleteJournalEntry(${i})">Delete</button></div>`;
-  }).join('')||`<div class="empty-state">No entries yet.</div>`;
-  document.getElementById('panel-journal').innerHTML=`<div class="journal-input-area"><textarea class="journal-textarea" id="ji" placeholder="New observation — root growth, new leaf, watering note…"></textarea><div style="margin-top:0.75rem"><button class="btn-primary" onclick="addJournalEntry()">Add entry</button></div></div><div class="section-label">Journal</div>${entries}`;
+// JOURNAL
+async function renderJournal() {
+  document.getElementById('panel-journal').innerHTML = `<div class="journal-input-area"><textarea class="journal-textarea" id="ji" placeholder="New observation — root growth, new leaf, watering note…"></textarea><div style="margin-top:0.75rem"><button class="btn-primary" onclick="addJournalEntry()">Add entry</button></div></div><div class="section-label">Journal</div><div class="uploading-indicator">Loading…</div>`;
+  const entries = await dbGet('journal', currentId);
+  const html = entries.slice().reverse().map(e => `
+    <div class="journal-entry">
+      <div class="entry-date">${e.logged_at}</div>
+      <div class="entry-text">${e.entry}</div>
+      <button class="entry-delete" onclick="deleteJournalEntry('${e.id}')">Delete</button>
+    </div>`).join('') || `<div class="empty-state">No entries yet.</div>`;
+  document.getElementById('panel-journal').innerHTML = `
+    <div class="journal-input-area">
+      <textarea class="journal-textarea" id="ji" placeholder="New observation — root growth, new leaf, watering note…"></textarea>
+      <div style="margin-top:0.75rem"><button class="btn-primary" onclick="addJournalEntry()">Add entry</button></div>
+    </div>
+    <div class="section-label">Journal</div>${html}`;
 }
 
-function addJournalEntry(){
-  const v=document.getElementById('ji').value.trim();if(!v)return;
-  DB[currentId].journal.push({date:ts(),text:v});saveDB();renderJournal();
+async function addJournalEntry() {
+  const v = document.getElementById('ji').value.trim();
+  if (!v) return;
+  await dbInsert('journal', { plant_id: currentId, entry: v, logged_at: ts() });
+  renderJournal();
 }
 
-function deleteJournalEntry(i){
-  if(!confirm('Delete this entry?'))return;
-  DB[currentId].journal.splice(i,1);saveDB();renderJournal();
+async function deleteJournalEntry(id) {
+  if (!confirm('Delete this entry?')) return;
+  await dbDelete('journal', id);
+  renderJournal();
 }
 
-function renderProblems(){
-  const d=DB[currentId];
-  const renderP=(pr,i)=>`<div class="problem-entry ${pr.resolved?'resolved':''}"><div class="problem-date">${pr.resolved?'✓ Resolved · ':''}${pr.date}</div><div class="problem-text">${pr.text}</div>${pr.resolved?'':`<div class="problem-actions"><button class="problem-action resolve" onclick="resolveProblem(${i})">Mark resolved</button><button class="problem-action" onclick="deleteProblem(${i})">Delete</button></div>`}</div>`;
-  const openH=d.problems.some(p=>!p.resolved)?d.problems.map((pr,i)=>!pr.resolved?renderP(pr,i):'').join(''):`<div class="empty-state">No open problems.</div>`;
-  const resolvedH=d.problems.some(p=>p.resolved)?`<div class="section-label" style="margin-top:1.5rem">Resolved</div>`+d.problems.map((pr,i)=>pr.resolved?renderP(pr,i):'').join(''):'';
-  document.getElementById('panel-problems').innerHTML=`<div class="journal-input-area"><textarea class="journal-textarea" id="pi" placeholder="Describe the problem — yellowing, root loss, pests, no growth…"></textarea><div style="margin-top:0.75rem"><button class="btn-alert" onclick="addProblem()">Log problem</button></div></div><div class="section-label">Open problems</div>${openH}${resolvedH}`;
+// PROBLEMS
+async function renderProblems() {
+  document.getElementById('panel-problems').innerHTML = `<div class="uploading-indicator">Loading…</div>`;
+  const problems = await dbGet('problems', currentId);
+  const open = problems.filter(p => !p.resolved);
+  const resolved = problems.filter(p => p.resolved);
+  STATE[currentId].hasOpenProblem = open.length > 0;
+
+  const renderP = pr => `
+    <div class="problem-entry ${pr.resolved?'resolved':''}">
+      <div class="problem-date">${pr.resolved?'✓ Resolved · ':''}${pr.logged_at}</div>
+      <div class="problem-text">${pr.entry}</div>
+      ${pr.resolved ? '' : `<div class="problem-actions">
+        <button class="problem-action resolve" onclick="resolveProblem('${pr.id}')">Mark resolved</button>
+        <button class="problem-action" onclick="deleteProblem('${pr.id}')">Delete</button>
+      </div>`}
+    </div>`;
+
+  const openHtml = open.length ? open.map(renderP).join('') : `<div class="empty-state">No open problems.</div>`;
+  const resolvedHtml = resolved.length ? `<div class="section-label" style="margin-top:1.5rem">Resolved</div>` + resolved.map(renderP).join('') : '';
+
+  document.getElementById('panel-problems').innerHTML = `
+    <div class="journal-input-area">
+      <textarea class="journal-textarea" id="pi" placeholder="Describe the problem — yellowing, root loss, pests, no growth…"></textarea>
+      <div style="margin-top:0.75rem"><button class="btn-alert" onclick="addProblem()">Log problem</button></div>
+    </div>
+    <div class="section-label">Open problems</div>${openHtml}${resolvedHtml}`;
 }
 
-function addProblem(){
-  const v=document.getElementById('pi').value.trim();if(!v)return;
-  DB[currentId].problems.push({date:ts(),text:v,resolved:false});saveDB();renderProblems();renderGrid();
+async function addProblem() {
+  const v = document.getElementById('pi').value.trim();
+  if (!v) return;
+  await dbInsert('problems', { plant_id: currentId, entry: v, resolved: false, logged_at: ts() });
+  renderProblems();
+  renderGrid();
 }
 
-function resolveProblem(i){DB[currentId].problems[i].resolved=true;saveDB();renderProblems();renderGrid();}
-function deleteProblem(i){if(!confirm('Delete?'))return;DB[currentId].problems.splice(i,1);saveDB();renderProblems();renderGrid();}
+async function resolveProblem(id) {
+  await dbUpdate('problems', id, { resolved: true });
+  renderProblems();
+  renderGrid();
+}
 
-function renderBloomLog(){
-  const events=[];
-  PLANTS.forEach(p=>{
-    DB[p.id].floweringLog.forEach(e=>{
-      if(e.status==='blooming'||e.status==='budding') events.push({plant:p,entry:e});
-    });
-  });
-  const content=document.getElementById('bloom-log-content');
-  if(!events.length){
-    content.innerHTML=`<div class="bloom-empty">No blooms recorded yet.<br><br>When a plant starts budding or blooming,<br>mark its status in the Flowering tab<br>and it will appear here with a timestamp.</div>`;
+async function deleteProblem(id) {
+  if (!confirm('Delete?')) return;
+  await dbDelete('problems', id);
+  renderProblems();
+  renderGrid();
+}
+
+// BLOOM LOG
+async function renderBloomLog() {
+  document.getElementById('bloom-log-content').innerHTML = `<div class="uploading-indicator">Loading bloom log…</div>`;
+  const { data: events } = await sb.from('flowering_log').select('*, plant_id').in('status', ['blooming','budding']).order('logged_at', {ascending: false});
+
+  if (!events || !events.length) {
+    document.getElementById('bloom-log-content').innerHTML = `<div class="bloom-empty">No blooms recorded yet.<br><br>When a plant starts budding or blooming,<br>mark its status in the Flowering tab<br>and it will appear here with a timestamp.</div>`;
     return;
   }
-  events.sort((a,b)=>new Date(b.entry.date)-new Date(a.entry.date));
-  const byYear={};
-  events.forEach(ev=>{
-    const year=ev.entry.date.match(/\d{4}/)?.[0]||'Unknown';
-    if(!byYear[year])byYear[year]=[];
-    byYear[year].push(ev);
+
+  const byYear = {};
+  events.forEach(e => {
+    const year = e.logged_at.match(/\d{4}/)?.[0] || 'Unknown';
+    if (!byYear[year]) byYear[year] = [];
+    byYear[year].push(e);
   });
-  content.innerHTML=Object.keys(byYear).sort((a,b)=>b-a).map(yr=>`
+
+  document.getElementById('bloom-log-content').innerHTML = Object.keys(byYear).sort((a,b)=>b-a).map(yr => `
     <div class="bloom-year">
       <div class="bloom-year-title">${yr}</div>
-      ${byYear[yr].map(ev=>{
-        const photoHtml=ev.entry.photo?`<div class="bloom-event-photo"><img src="${ev.entry.photo}" alt=""></div>`:`<div class="bloom-event-photo">✦</div>`;
-        const statusLabel=ev.entry.status==='blooming'?'In Bloom':'Budding';
-        return`<div class="bloom-event" onclick="showDetail(${ev.plant.id})">${photoHtml}<div class="bloom-event-info"><div class="bloom-event-name">${ev.plant.name}<span class="bloom-event-status">${statusLabel}</span></div><div class="bloom-event-date">${ev.entry.date}</div></div></div>`;
+      ${byYear[yr].map(e => {
+        const p = PLANTS.find(x => x.id === e.plant_id);
+        if (!p) return '';
+        const photoHtml = e.photo_url ? `<div class="bloom-event-photo"><img src="${e.photo_url}" alt=""></div>` : `<div class="bloom-event-photo">✦</div>`;
+        const statusLabel = e.status === 'blooming' ? 'In Bloom' : 'Budding';
+        return `<div class="bloom-event" onclick="showDetail(${p.id})">
+          ${photoHtml}
+          <div class="bloom-event-info">
+            <div class="bloom-event-name">${p.name} <span class="bloom-event-status">${statusLabel}</span></div>
+            <div class="bloom-event-date">${e.logged_at}</div>
+          </div>
+        </div>`;
       }).join('')}
     </div>`).join('');
 }
 
-function renderCollectionNotes(){
-  const notes=DB._col.notes;
-  document.getElementById('col-notes-list').innerHTML=notes.length?notes.slice().reverse().map((n,ri)=>{
-    const i=notes.length-1-ri;
-    return`<div class="col-entry"><div class="col-entry-date">${n.date}</div><div class="col-entry-text">${n.text}</div><button class="col-entry-delete" onclick="deleteColNote(${i})">Delete</button></div>`;
-  }).join(''):`<div class="empty-state">No collection notes yet.</div>`;
+// COLLECTION NOTES
+async function renderCollectionNotes() {
+  document.getElementById('col-notes-list').innerHTML = `<div class="uploading-indicator">Loading…</div>`;
+  const { data: notes } = await sb.from('collection_notes').select('*').order('created_at', {ascending: false});
+  document.getElementById('col-notes-list').innerHTML = notes && notes.length ? notes.map(n => `
+    <div class="col-entry">
+      <div class="col-entry-date">${n.logged_at}</div>
+      <div class="col-entry-text">${n.entry}</div>
+      <button class="col-entry-delete" onclick="deleteColNote('${n.id}')">Delete</button>
+    </div>`).join('') : `<div class="empty-state">No collection notes yet.</div>`;
 }
 
-function addCollectionNote(){
-  const v=document.getElementById('col-note-input').value.trim();if(!v)return;
-  DB._col.notes.push({date:ts(),text:v});
-  document.getElementById('col-note-input').value='';
-  saveDB();renderCollectionNotes();
+async function addCollectionNote() {
+  const v = document.getElementById('col-note-input').value.trim();
+  if (!v) return;
+  await sb.from('collection_notes').insert({ entry: v, logged_at: ts() });
+  document.getElementById('col-note-input').value = '';
+  const sync = document.getElementById('col-sync');
+  sync.classList.add('show');
+  setTimeout(() => sync.classList.remove('show'), 2000);
+  renderCollectionNotes();
 }
 
-function deleteColNote(i){if(!confirm('Delete?'))return;DB._col.notes.splice(i,1);saveDB();renderCollectionNotes();}
-
-function renderCare(){
-  const dL=l=>l==='High'?'<span class="dot dot-high"></span>':l==='Medium'?'<span class="dot dot-med"></span>':'<span class="dot dot-low"></span>';
-  const dT=t=>t.includes('Warm')?'<span class="dot dot-warm"></span>':t.includes('Cool')?'<span class="dot dot-cool"></span>':'<span class="dot dot-int"></span>';
-  document.getElementById('care-tbody').innerHTML=PLANTS.map(p=>`<tr onclick="showDetail(${p.id})"><td>${p.name}</td><td>${dL(p.light)}${p.light}</td><td>${p.water}</td><td>${dT(p.temp)}${p.temp}</td><td>${p.rest}</td></tr>`).join('');
+async function deleteColNote(id) {
+  if (!confirm('Delete?')) return;
+  await sb.from('collection_notes').delete().eq('id', id);
+  renderCollectionNotes();
 }
 
-function showCollection(){
+function renderCare() {
+  const dL = l => l==='High'?'<span class="dot dot-high"></span>':l==='Medium'?'<span class="dot dot-med"></span>':'<span class="dot dot-low"></span>';
+  const dT = t => t.includes('Warm')?'<span class="dot dot-warm"></span>':t.includes('Cool')?'<span class="dot dot-cool"></span>':'<span class="dot dot-int"></span>';
+  document.getElementById('care-tbody').innerHTML = PLANTS.map(p => `<tr onclick="showDetail(${p.id})"><td>${p.name}</td><td>${dL(p.light)}${p.light}</td><td>${p.water}</td><td>${dT(p.temp)}${p.temp}</td><td>${p.rest}</td></tr>`).join('');
+}
+
+function showCollection() {
   document.getElementById('view-detail').classList.remove('active');
   document.getElementById('view-collection').classList.add('active');
   document.querySelectorAll('.nav-btn')[0].classList.add('active');
   renderGrid();
 }
 
-function showView(name,btn){
-  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('view-'+name).classList.add('active');
+function showView(name, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
   btn.classList.add('active');
-  if(name==='colnotes')renderCollectionNotes();
-  if(name==='calendar')renderBloomLog();
+  if (name === 'colnotes') renderCollectionNotes();
+  if (name === 'calendar') renderBloomLog();
 }
 
-loadDB();renderGrid();renderCare();
+init();
 </script>
 </body>
 </html>
