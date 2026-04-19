@@ -363,7 +363,6 @@ function hideLoading() {
 }
 
 async function loadAllState() {
-  // Load plant states (flowering status, about overrides)
   const { data: plantStates } = await sb.from('plant_state').select('*');
   (plantStates || []).forEach(s => {
     if (!STATE[s.plant_id]) STATE[s.plant_id] = {};
@@ -374,6 +373,24 @@ async function loadAllState() {
   PLANTS.forEach(p => {
     if (!STATE[p.id]) STATE[p.id] = { flowering: 'resting', aboutOverride: null };
   });
+
+  // Load latest photo for each plant for grid display
+  const { data: allPhotos } = await sb.from('photos').select('plant_id, url').order('created_at', {ascending: true});
+  if (allPhotos) {
+    allPhotos.forEach(ph => {
+      if (!STATE[ph.plant_id]) STATE[ph.plant_id] = {};
+      STATE[ph.plant_id].coverPhoto = ph.url;
+    });
+  }
+
+  // Load open problem flags
+  const { data: openProblems } = await sb.from('problems').select('plant_id').eq('resolved', false);
+  if (openProblems) {
+    openProblems.forEach(p => {
+      if (!STATE[p.plant_id]) STATE[p.plant_id] = {};
+      STATE[p.plant_id].hasOpenProblem = true;
+    });
+  }
 }
 
 // GRID
